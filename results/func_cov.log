@@ -1,0 +1,5 @@
+HIT  async_fifo_sva.sv            c_full_released                  218
+HIT  async_fifo_sva.sv            c_read_while_empty               1034
+HIT  async_fifo_sva.sv            c_wptr_wrap                      133
+HIT  async_fifo_sva.sv            c_write_while_full               559
+== functional coverage: 4/4 cover points hit ==

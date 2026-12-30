@@ -1,0 +1,8 @@
+[OK]      pointer_through_logic: 2 BAD, expected BAD
+[OK]      one_ff_pointer_sync: 2 BAD, expected BAD
+[OK]      logic_between_sync_stages: 2 BAD, expected BAD
+[OK]      raw_reset_in_both_domains: 2 BAD, expected BAD
+[OK]      one_ff_reset_sync: 2 BAD, expected BAD
+[OK]      reset_of_the_other_domain: 1 BAD, expected BAD
+[OK]      blind_spot_binary_pointers: 0 BAD, expected CLEAN
+== 7/7 cases as expected ==

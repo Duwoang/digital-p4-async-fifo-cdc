@@ -1,0 +1,16 @@
+# Simulation
+build/
+*.vcd
+*.fst
+coverage.dat
+
+# Yosys netlists (keep the stat / log text in results/)
+*.json
+*.blif
+
+# Editor / OS / Python
+.vscode/
+*.swp
+__pycache__/
+.DS_Store
+Thumbs.db

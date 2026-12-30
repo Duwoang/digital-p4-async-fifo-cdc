@@ -1,0 +1,11 @@
+verdict from                              clock    to                            clock    bits
+MEM     u_mem.mem                         wr_clk   rd_data                       rd_clk   8
+SYNC    rptr                              rd_clk   u_sync_r2w.ff1                wr_clk   5   <- multi-bit: must be Gray coded, check by review
+SYNC    wptr                              wr_clk   u_sync_w2r.ff1                rd_clk   5   <- multi-bit: must be Gray coded, check by review
+
+RESET   arst_n                                     asynchronous reset pins       rd_clk   2
+RESET   arst_n                                     asynchronous reset pins       wr_clk   2
+RESET   rd_rst_n                                   asynchronous reset pins       rd_clk   21
+RESET   wr_rst_n                                   asynchronous reset pins       wr_clk   20
+
+== 181 flip-flops, 3 crossing groups, 0 BAD ==

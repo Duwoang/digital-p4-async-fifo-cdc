@@ -1,0 +1,39 @@
+\documentclass[border=10pt]{standalone}
+\input{common.tex}
+\begin{document}
+\begin{tikzpicture}[>={Stealth[length=2.5mm]}]
+  \tikzset{b/.style={blk, minimum width=2.7cm, minimum height=1.5cm}, s/.style={blk, fill=green!5, minimum width=2.3cm, minimum height=1.1cm}, port/.style={font=\footnotesize\ttfamily}}
+  \node[b] (wc) at (0,0) {\texttt{wr\_ctrl}\\\scriptsize pointer, full flag};
+  \node[b] (rc) at (11,0) {\texttt{rd\_ctrl}\\\scriptsize pointer, empty flag};
+  \node[blk, minimum width=3.0cm, minimum height=1.5cm] (me) at (5.5,3.2) {\texttt{fifo\_mem}\\\scriptsize 16 $\times$ 8};
+  \node[s] (w2r) at (7.6,0.4) {\texttt{ptr\_sync}\\\scriptsize 2 FF, \texttt{rd\_clk}};
+  \node[s] (r2w) at (3.4,-1.7) {\texttt{ptr\_sync}\\\scriptsize 2 FF, \texttt{wr\_clk}};
+  \node[s] (wr) at (0,-3.7) {\texttt{reset\_sync}\\\scriptsize 2 FF, \texttt{wr\_clk}};
+  \node[s] (rr) at (11,-3.7) {\texttt{reset\_sync}\\\scriptsize 2 FF, \texttt{rd\_clk}};
+  % data
+  \draw[bus,->] (-3.4,3.2) node[port,left] {wr\_data[7:0]} -- (me.west); \buswidth{-2.6,3.2}{8}
+  \draw[bus,->] (me.east) -- (14.4,3.2) node[port,right] {rd\_data[7:0]}; \buswidth{13.4,3.2}{8}
+  \draw[bus,->] (wc.north) |- node[port,below,pos=0.75] {wr\_addr, wr\_ok} (me.west |- 0,2.75);
+  \draw[bus,->] (rc.north) |- node[port,below,pos=0.75] {rd\_addr, rd\_ok} (me.east |- 0,2.75);
+  % ports
+  \draw[wire,->] (-3.4,0.35) node[port,left] {wr\_en} -- (wc.west |- 0,0.35);
+  \draw[wire,->] (wc.west |- 0,-0.35) -- (-3.4,-0.35) node[port,left] {wr\_full};
+  \draw[wire,->] (14.4,0.35) node[port,right] {rd\_en} -- (rc.east |- 0,0.35);
+  \draw[wire,->] (rc.east |- 0,-0.35) -- (14.4,-0.35) node[port,right] {rd\_empty, rd\_valid};
+  % crossings
+  \draw[bus,->] (wc.east |- 0,0.4) -- node[port,above,pos=0.35] {wptr (Gray)} (w2r.west); \buswidth{4.7,0.4}{5}
+  \draw[bus,->] (w2r.east) -- (rc.west |- 0,0.4);
+  \draw[bus,->] (rc.south) |- node[port,above,pos=0.72] {rptr (Gray)} (r2w.east); \buswidth{6.3,-1.7}{5}
+  \draw[bus,->] (r2w.west) -| (wc.south);
+  % reset
+  \draw[wire,->] (wr.west) -- (-3.4,-3.7) node[port,left] {wr\_rst\_n (internal)};
+  \draw[wire,->] (rr.east) -- (14.4,-3.7) node[port,right] {rd\_rst\_n (internal)};
+  \draw[wire] (5.5,-4.7) node[port,below] {arst\_n} -- (5.5,-3.7) node[dot] {};
+  \draw[wire,->] (5.5,-3.7) -- (wr.east); \draw[wire,->] (5.5,-3.7) -- (rr.west);
+  \begin{scope}[on background layer]
+    \draw[dashed, line width=1pt, red!60!black] (5.5,4.9) -- (5.5,-3.3);
+    \node[font=\small, text=black!70, anchor=east] at (5.1,4.7) {\texttt{wr\_clk} domain};
+    \node[font=\small, text=black!70, anchor=west] at (5.9,4.7) {\texttt{rd\_clk} domain};
+  \end{scope}
+\end{tikzpicture}
+\end{document}

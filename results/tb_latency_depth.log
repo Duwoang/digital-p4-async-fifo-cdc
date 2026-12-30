@@ -1,0 +1,9 @@
+INFO tb_latency_depth seed=1 SKEW_PS=0
+DATA latency rd_clk_periods min=2.00 max=2.96
+PASS C12_lat_min_ge_2
+PASS C12_lat_max_le_3_01
+DATA burst_no_full wr100_rd50 min=22 max=23
+PASS C13_burst_min_ge_21
+PASS C13_burst_max_le_24
+ALL PASS
+- tb/tb_latency_depth.sv:107: Verilog $finish

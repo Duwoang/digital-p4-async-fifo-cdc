@@ -1,0 +1,18 @@
+tb_cdc_skew, 30 seeds per row
+pointer   skew_ps   pointer check   data check      words
+gray            0        30/30 ok     30/30 ok      10108
+gray         1000        30/30 ok     30/30 ok      10030
+gray         3000        30/30 ok     30/30 ok      10006
+gray         6000        30/30 ok     30/30 ok      10000
+gray         9000        30/30 ok     30/30 ok      10033
+gray        12000        27/30 ok     30/30 ok       9999
+gray        15000        14/30 ok     30/30 ok      10045
+gray        20000         5/30 ok     30/30 ok       9921
+binary          0        30/30 ok     30/30 ok      10108
+binary       1000         3/30 ok     30/30 ok      10023
+binary       3000         0/30 ok     30/30 ok      10099
+binary       6000         0/30 ok     30/30 ok      10037
+binary       9000         0/30 ok     30/30 ok      10070
+binary      12000         0/30 ok     22/30 ok      10045
+binary      15000         0/30 ok      6/30 ok      10264
+binary      20000         0/30 ok      1/30 ok      10542

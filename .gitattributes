@@ -1,0 +1,5 @@
+# Force LF in the repository so scripts/RTL run cleanly in WSL.
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.pdf binary

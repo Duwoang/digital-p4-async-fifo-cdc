@@ -1,0 +1,6 @@
+INFO tb_cdc_skew seed=1 GRAY=1 SKEW_PS=0
+RESULT pointer_errors=0 data_errors=0 words=401
+PASS pointer_check
+PASS data_check
+ALL PASS
+- tb/tb_cdc_skew.sv:130: Verilog $finish

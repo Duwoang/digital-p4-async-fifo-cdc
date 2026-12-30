@@ -1,0 +1,8 @@
+Verilator 5.020 2024-01-01 rev (Debian 5.020-1)
+PASS lint async_fifo
+PASS lint fifo_mem
+PASS lint ptr_sync
+PASS lint rd_ctrl
+PASS lint reset_sync
+PASS lint wr_ctrl
+== lint: 6 pass, 0 fail, 0 skip ==
