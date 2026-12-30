@@ -1,5 +1,7 @@
 # Asynchronous FIFO & CDC Experiment in SystemVerilog
 
+[![ci](https://github.com/Duwoang/digital-p4-async-fifo-cdc/actions/workflows/ci.yml/badge.svg)](https://github.com/Duwoang/digital-p4-async-fifo-cdc/actions/workflows/ci.yml)
+
 A dual-clock `16×8` asynchronous FIFO using Gray-coded pointers and two-flip-flop synchronizers, paired with a **pointer-skew CDC experiment** that exposes a classic bug ordinary RTL simulation completely misses, plus a structural netlist CDC check.
 
 Author: **DungHoang**, Electronics & Telecommunications student at HCMUT. Companion projects: [verilog-datapath-arithmetic](https://github.com/Duwoang/verilog-datapath-arithmetic) (architecture comparison), [digital-p1-rtl-cpu9](https://github.com/Duwoang/digital-p1-rtl-cpu9) (9-bit CPU, FSM and datapath control), [digital-p2-uart-fifo-ip](https://github.com/Duwoang/digital-p2-uart-fifo-ip) (UART IP, verification), [digital-p3-apb3-timer-pwm](https://github.com/Duwoang/digital-p3-apb3-timer-pwm) (bus peripheral, timing constraints and STA).
