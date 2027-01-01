@@ -9,17 +9,21 @@ Every path between `wr_clk` and `rd_clk`. The list comes from `make cdc_check` (
 | Memory → `rd_data` (`u_mem.mem → rd_data`) | 8 | `MEM` — async array read into `rd_clk` output FF on `rd_ok` | Address `rd_addr` is only accepted when `!rd_empty` (i.e., after `wptr_sync` has crossed), and `wr_addr` cannot overwrite that slot until `rptr_sync` crosses back; data is static during sampling | Any bug in full/empty flag logic (1-cycle late flag, wrong Gray comparison, or pointer width mismatch) |
 | `arst_n` → each domain (`wr_rst_n`, `rd_rst_n`) | 1 | `RESET` — `reset_sync` (async assert, 2-FF sync release) per domain (`20` + `21` async-reset pins) | Each domain leaves reset on its own clock edge, so recovery/removal is met behind the synchronizer; `wr_en = rd_en = 0` for `≥ 4` edges covers the different release times | Stopping one clock during reset, or releasing reset while traffic is already active |
 
-## Timing constraints a real implementation would need
+## Timing constraints (executed in OpenSTA `2.3.1`, `sky130_fd_sc_hd`)
 
-Intent only (Vivado syntax); not run in this repository.
+Constraints live in [constraints/async_fifo.sdc](../constraints/async_fifo.sdc) and are checked across `ss`, `tt`, `ff` by [scripts/sta_cdc.tcl](../scripts/sta_cdc.tcl) (logs in `results/asic/sta_*.log`).
 
-| Path | Constraint | Value and reason |
+| Path | Executed SDC constraint | Value & measured result (`WR = 10 ns`, `RD = 20 ns`, `ss`) |
 |---|---|---|
-| Pointer FF → first sync FF (`wptr/rptr → ff1`) | `set_max_delay -datapath_only` + `set_bus_skew` | **`< T_src`** (e.g., `≤ 5 ns` for `wr_clk = 10 ns`, leaving 2× margin below the measured `12 ns` failure onset in `cdc_exp`) |
-| Between the two sync FFs (`ff1 → ff2`) | `ASYNC_REG` / tight placement, minimal delay | Maximize remaining cycle time for metastability resolution (improves MTBF) |
-| Memory → `rd_data` | `set_max_delay -datapath_only` (or false path if statically stable across full round-trip) | `< 2 * T_rd` (data is held static across the full `wptr` sync delay before `rd_ok` fires) |
+| `wr_clk → rd_clk` (pointer + mem read mux) | `set_max_delay -ignore_clock_latency -from [get_clocks wr_clk] -to [get_clocks rd_clk] $wr_period` | Max `10 ns` (`< T_src`, matches `cdc_exp` failure onset at `12 ns`); worst overall is memory read mux (`3.900 ns`, slack **`+5.753 ns`**), while pointer-only (`u_sync_w2r` `ff1`) is `1.286 ns` (slack **`+7.850 ns`**) |
+| `rd_clk → wr_clk` (pointer `rptr → ff1`) | `set_max_delay -ignore_clock_latency -from [get_clocks rd_clk] -to [get_clocks wr_clk] $rd_period` | Max `20 ns` (`< T_src`); direct FF-to-FF (`1.285 ns`, slack **`+17.852 ns`**) |
+| Cross-domain hold | `set_false_path -hold` (both directions) | Phase between async clocks is arbitrary, so hold across domains is meaningless |
+| `arst_n` | `set_input_delay 0.00` + `set_false_path -from [get_ports arst_n]` | Async reset synchronized per domain (`input_delay` kept so `check_setup` stays clean) |
+| Between `ff1 → ff2` (P&R intent) | `ASYNC_REG` / tight placement (not modeled pre-layout) | Maximize remaining cycle time for metastability resolution (MTBF) |
 
-Why not simply `set_clock_groups -asynchronous` on the two clocks? Because `-asynchronous` cuts **all** timing checks between the clocks — the P&R tool is then free to route one bit of a Gray pointer 15 ns longer than another bit, silently breaking the `< 1 * T_src` skew requirement needed for Gray code safety.
+Why **not** `set_clock_groups -asynchronous`? Tested in Step B (`WR = 10`, `RD = 12`, `ss`): it reports `No paths found` on both directions and silently overrides `set_max_delay` if both are present — leaving P&R free to route one Gray pointer bit longer than `T_src`. With Step C only, `wr→rd` passes `+5.753 ns` and `rd→wr` passes `+9.852 ns` (vs false violations `−2.447` / `−0.348 ns` in Step A).
+
+Note on pre-layout `ss` removal: `reset_sync` → `_1502_/RESET_B` reports **`−0.002 ns` (VIOLATED)** at `ss` (ideal clock, `0.100 ns` uncertainty). Do not lower uncertainty to hide it; CTS/post-layout buffering is out of scope.
 
 ## What this review does not prove
 
