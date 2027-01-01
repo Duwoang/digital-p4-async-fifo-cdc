@@ -68,7 +68,7 @@ Measured at `ss` (−40 °C, 1.40 V) with `WR = 10 ns`, `RD = 12 ns`:
 | B | `set_clock_groups -asynchronous` | `No paths found` | `No paths found` | Clean report, **zero skew check** on Gray pointers |
 | **C** | `set_max_delay -ignore_clock_latency` (`$wr_period` / `$rd_period`) + `set_false_path -hold` | **`+5.753 ns` (MET)** | **`+9.852 ns` (MET)** | Bounds every crossing bit to `< T_src` (matches `cdc_exp`) |
 
-Do not put B and C together: `set_clock_groups -asynchronous` silently overrides `set_max_delay`.
+Do not put B and C together: `set_clock_groups -asynchronous` silently overrides `set_max_delay`. Evidence: [results/asic/steps_abc_ss.log](results/asic/steps_abc_ss.log).
 
 ### Final 3-Corner Run (`WR = 10 ns` / 100 MHz, `RD = 20 ns` / 50 MHz)
 
@@ -85,11 +85,11 @@ Do not put B and C together: `set_clock_groups -asynchronous` silently overrides
 
 Evidence: [sta_ss_n40C_1v40.log](results/asic/sta_ss_n40C_1v40.log), [sta_tt_025C_1v80.log](results/asic/sta_tt_025C_1v80.log), [sta_ff_n40C_1v95.log](results/asic/sta_ff_n40C_1v95.log).
 
-Three honest pre-layout findings:
-- **`ss` removal is `−0.002 ns` (`−1.7 ps`) — NOT MET.** The path is `_1457_/Q → _1502_/RESET_B` (from `reset_sync` FF to `dfrtp_1/RESET_B`, arrival `2.290 ns` vs required `2.291 ns` with `0.100 ns` uncertainty). Reported honestly without lowering uncertainty.
+Three pre-layout findings:
+- **`ss` removal is `−0.002 ns` (`−1.7 ps`) — NOT MET.** The path is `_1457_/Q → _1502_/RESET_B` (from `reset_sync` FF to `dfrtp_1/RESET_B`, arrival `2.290 ns` vs required `2.291 ns` with `0.100 ns` uncertainty). Uncertainty is kept unchanged.
 - **2 unconstrained endpoints** in `check_setup`: `_1456_/D` and `_1483_/D` — the constant-`1` `D` inputs of the first flip-flop in each `reset_sync`.
-- **Worst `wr_clk → rd_clk` path is memory data, not the pointer.** `_1621_/Q →` read mux (`7` cells) `→ _1458_/D` takes `3.900 ns` at `ss` (slack `+5.753 ns`). Reporting only the 5 `u_sync_w2r` `ff1` D-pins (`_1552_.._1556_ → _1489_.._1493_`) gives a pure FF-to-FF path of **`1.286 ns`** (slack **`+7.850 ns`**, `_1556_/Q → _1493_/D`), matching `rd_clk → wr_clk` (`_1590_/Q → _1511_/D`, `1.285 ns`, slack `+17.852 ns`). The data word does not need a 2-FF synchronizer because `wr_addr` cannot overwrite that slot until `rptr_sync` crosses back and `rd_en` only reads it after `wptr_sync` has crossed.
-- **`rd_clk` sweep at `ss` (`WR = 10 ns`):** `RD = 13 ns` passes (`+0.245 ns`), `RD = 12 ns` fails (`−0.755 ns`).
+- **Worst `wr_clk → rd_clk` path is memory data, not the pointer.** `_1621_/Q →` read mux (`7` cells) `→ _1458_/D` takes `3.900 ns` at `ss` (slack `+5.753 ns`). Reporting only the 5 `u_sync_w2r` `ff1` D-pins (`_1552_.._1556_ → _1489_.._1493_`) gives a pure FF-to-FF path of **`1.286 ns`** (slack **`+7.850 ns`**, `_1556_/Q → _1493_/D`; [w2r_pointer_only_ss.log](results/asic/w2r_pointer_only_ss.log)), matching `rd_clk → wr_clk` (`_1590_/Q → _1511_/D`, `1.285 ns`, slack `+17.852 ns`). The data word does not need a 2-FF synchronizer because `wr_addr` cannot overwrite that slot until `rptr_sync` crosses back and `rd_en` only reads it after `wptr_sync` has crossed.
+- **`rd_clk` sweep at `ss` (`WR = 10 ns`):** `RD = 13 ns` passes (`+0.245 ns`), `RD = 12 ns` fails (`−0.755 ns`; [rd_sweep_ss.log](results/asic/rd_sweep_ss.log)).
 - Note on assumptions: this SDC uses `input_delay = 0.3·T` (giving `+2.178 ns` `wr_clk` setup at `ss`); tighter external input delay budgets leave correspondingly less margin.
 
 ## Verification Approach
@@ -135,7 +135,9 @@ make synth                          # Yosys sanity check
 make cdc_check                      # structural netlist CDC audit
 bash scripts/cdc_selftest.sh        # CDC faults the checker must report
 make cdc_exp N=30                   # Gray vs binary skew sweep
-bash scripts/synth_sky130.sh        # Yosys -> sky130_fd_sc_hd netlist
+make libs                           # fetch & SHA-256 check 3 sky130 corners
+make synth_sky130                   # Yosys -> sky130_fd_sc_hd netlist
+make sta WR=10 RD=20                # 3-corner dual-clock OpenSTA
 ```
 
 ```text

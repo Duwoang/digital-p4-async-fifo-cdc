@@ -1,0 +1,41 @@
+=== Step A (no CDC constraint) (ss_n40C_1v40, WR=10, RD=12) ===
+GROUP wr_clk -> rd_clk max
+Startpoint: _1621_ (rising edge-triggered flip-flop clocked by wr_clk)
+Endpoint: _1458_ (rising edge-triggered flip-flop clocked by rd_clk)
+           -2.447   slack (VIOLATED)
+GROUP wr_clk -> rd_clk min
+Startpoint: _1552_ (rising edge-triggered flip-flop clocked by wr_clk)
+Endpoint: _1489_ (rising edge-triggered flip-flop clocked by rd_clk)
+            1.098   slack (MET)
+GROUP rd_clk -> wr_clk max
+Startpoint: _1590_ (rising edge-triggered flip-flop clocked by rd_clk)
+Endpoint: _1511_ (rising edge-triggered flip-flop clocked by wr_clk)
+           -0.348   slack (VIOLATED)
+GROUP rd_clk -> wr_clk min
+Startpoint: _1586_ (rising edge-triggered flip-flop clocked by rd_clk)
+Endpoint: _1507_ (rising edge-triggered flip-flop clocked by wr_clk)
+            1.098   slack (MET)
+
+=== Step B (set_clock_groups -asynchronous) (ss_n40C_1v40, WR=10, RD=12) ===
+GROUP wr_clk -> rd_clk max
+No paths found.
+GROUP wr_clk -> rd_clk min
+No paths found.
+GROUP rd_clk -> wr_clk max
+No paths found.
+GROUP rd_clk -> wr_clk min
+No paths found.
+
+=== Step C (set_max_delay = T_src + false_path -hold) (ss_n40C_1v40, WR=10, RD=12) ===
+GROUP wr_clk -> rd_clk max
+Startpoint: _1621_ (rising edge-triggered flip-flop clocked by wr_clk)
+Endpoint: _1458_ (rising edge-triggered flip-flop clocked by rd_clk)
+            5.753   slack (MET)
+GROUP wr_clk -> rd_clk min
+No paths found.
+GROUP rd_clk -> wr_clk max
+Startpoint: _1590_ (rising edge-triggered flip-flop clocked by rd_clk)
+Endpoint: _1511_ (rising edge-triggered flip-flop clocked by wr_clk)
+            9.852   slack (MET)
+GROUP rd_clk -> wr_clk min
+No paths found.

@@ -6,14 +6,18 @@
 #   make seeds T=tb_async_fifo N=20      # seeds 1..N
 #   make cdc_exp N=50                    # Gray / binary x ideal / skewed crossing, N seeds each
 #   make cdc_check                       # lists every path between the two clocks in the synthesized netlist
-#   make lint | cov | synth
+#   make lint | cov | synth | libs | synth_sky130 | sta
 T       ?= tb_async_fifo
 SEED    ?= 1
 N       ?= 20
 GRAY    ?= 1
 SKEW_PS ?= 0
+WR      ?= 10
+RD      ?= 20
+PDK     ?= $(HOME)/pdk
 RTL_DIR ?= rtl
 BLD     ?= $(HOME)/.cache/p4-build/$(T)_g$(GRAY)_s$(SKEW_PS)
+export PDK WR RD
 
 HAS_GRAY := $(shell grep -l 'parameter int GRAY' tb/$(T).sv 2>/dev/null)
 # SKEW_PS > 0 replaces the RTL synchronizer by the model with the same name in tb/cdc/.
@@ -22,7 +26,7 @@ SRC     := $(RTL) $(wildcard sva/*.sv) tb/$(T).sv
 # --assert is required: without it Verilator skips every SVA assertion silently.
 VFLAGS  := --binary --timing --assert -j 0 -Icommon -Wno-TIMESCALEMOD -DSKEW_PS=$(SKEW_PS) $(if $(HAS_GRAY),-GGRAY=$(GRAY))
 
-.PHONY: sim build regress lint cov seeds synth cdc_exp cdc_check clean
+.PHONY: sim build regress lint cov seeds synth libs synth_sky130 sta cdc_exp cdc_check clean
 
 build:
 	@mkdir -p $(BLD)
@@ -42,6 +46,12 @@ seeds:
 	@bash scripts/seeds.sh $(T) $(N)
 synth:
 	@bash scripts/synth.sh
+libs:
+	@bash scripts/get_libs.sh
+synth_sky130:
+	@bash scripts/synth_sky130.sh
+sta:
+	@bash scripts/sta_cdc.sh
 cdc_exp:
 	@bash scripts/cdc_exp.sh $(N)
 cdc_check:

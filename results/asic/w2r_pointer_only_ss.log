@@ -1,0 +1,29 @@
+# _1552_/Q -> _1489_/D  (net \u_sync_w2r.d[0])
+# _1553_/Q -> _1490_/D  (net \u_sync_w2r.d[1])
+# _1554_/Q -> _1491_/D  (net \u_sync_w2r.d[2])
+# _1555_/Q -> _1492_/D  (net \u_sync_w2r.d[3])
+# _1556_/Q -> _1493_/D  (net \u_sync_w2r.d[4])
+
+== W2R POINTER ONLY (u_sync_w2r ff1 D pins, ss_n40C_1v40, WR=10, RD=20) ==
+Startpoint: _1556_ (rising edge-triggered flip-flop clocked by wr_clk)
+Endpoint: _1493_ (rising edge-triggered flip-flop clocked by rd_clk)
+Path Group: **default**
+Path Type: max
+
+   Delay     Time   Description
+-----------------------------------------------------------
+   0.000    0.000 ^ _1556_/CLK (sky130_fd_sc_hd__dfrtp_1)
+   1.286    1.286 v _1556_/Q (sky130_fd_sc_hd__dfrtp_1)
+   0.000    1.286 v _1493_/D (sky130_fd_sc_hd__dfrtp_1)
+            1.286   data arrival time
+
+  10.000   10.000   max_delay
+  -0.864    9.136   library setup time
+            9.136   data required time
+-----------------------------------------------------------
+            9.136   data required time
+           -1.286   data arrival time
+-----------------------------------------------------------
+            7.850   slack (MET)
+
+

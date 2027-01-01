@@ -18,5 +18,5 @@ Last updated: 2027-01-01
 ## Notes
 
 - **Lint:** `6/6` RTL modules PASS (`0` warnings).
-- **Dual-clock STA (`ss`):** `wr_clk` setup `+2.178`, `rd_clk` setup `+7.245`, CDC `wr→rd` `+5.753`, `rd→wr` `+17.852`, removal `−0.002 ns` (reported honestly pre-layout). `check_setup`: 2 constant-`1` `reset_sync` `D` pins (`_1456_/D`, `_1483_/D`). `rd_clk` sweep at `ss`: `13 ns` PASS (`+0.245`), `12 ns` FAIL (`−0.755`).
+- **Dual-clock STA (`ss`):** `wr_clk` setup `+2.178`, `rd_clk` setup `+7.245`, CDC `wr→rd` `+5.753`, `rd→wr` `+17.852`, removal `−0.002 ns` (**NOT MET** pre-layout). `check_setup`: 2 constant-`1` `reset_sync` `D` pins (`_1456_/D`, `_1483_/D`). `rd_clk` sweep at `ss`: `13 ns` PASS (`+0.245`), `12 ns` FAIL (`−0.755`). Evidence: `results/asic/steps_abc_ss.log`, `results/asic/rd_sweep_ss.log`, `results/asic/w2r_pointer_only_ss.log`.
 - **Not run:** Yosys / `cdc_check` / `cdc_exp` / STA on CI, board demo, place and route / CTS.
