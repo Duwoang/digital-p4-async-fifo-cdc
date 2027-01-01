@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/Duwoang/digital-p4-async-fifo-cdc/actions/workflows/ci.yml/badge.svg)](https://github.com/Duwoang/digital-p4-async-fifo-cdc/actions/workflows/ci.yml)
 
-A dual-clock `16×8` asynchronous FIFO using Gray-coded pointers and two-flip-flop synchronizers, paired with a **pointer-skew CDC experiment** that exposes a classic bug ordinary RTL simulation completely misses, plus a structural netlist CDC check.
+A dual-clock `16×8` asynchronous FIFO using Gray-coded pointers and two-flip-flop synchronizers, with an experiment that shows a clock-crossing bug ordinary RTL simulation cannot see, a structural check of every crossing in the netlist, and two-clock timing analysis.
 
 Author: **DungHoang**, Electronics & Telecommunications student at HCMUT. Companion projects: [verilog-datapath-arithmetic](https://github.com/Duwoang/verilog-datapath-arithmetic) (architecture comparison), [digital-p1-rtl-cpu9](https://github.com/Duwoang/digital-p1-rtl-cpu9) (9-bit CPU, FSM and datapath control), [digital-p2-uart-fifo-ip](https://github.com/Duwoang/digital-p2-uart-fifo-ip) (UART IP, verification), [digital-p3-apb3-timer-pwm](https://github.com/Duwoang/digital-p3-apb3-timer-pwm) (bus peripheral, timing constraints and STA).
 
@@ -12,7 +12,8 @@ Author: **DungHoang**, Electronics & Telecommunications student at HCMUT. Compan
 | :--- | :--- |
 | **Design** | `async_fifo` (16×8, non-show-ahead, registered `rd_data`/`rd_valid`), `reset_sync` × 2 (async assert, sync release), `ptr_sync` × 2 (2-FF per bit), `wr_ctrl` / `rd_ctrl` (`GRAY = 1` default; `0` for experiment), `fifo_mem` |
 | **Verification** | `3/3` TBs PASS (`tb_async_fifo`, `tb_cdc_skew`, `tb_latency_depth`), `6/6` lint PASS (`0` warnings), `4/4` SVA cover points hit, `20/20` random seeds PASS across 4 clock ratios |
-| **CDC & Synthesis** | `make cdc_check`: **`181` FFs, `3` crossing groups, `0` BAD** (checker self-test `7/7`); `make cdc_exp N=30`: Gray vs binary across `0..20 ns` random per-bit skew; `sky130_fd_sc_hd`: `7,195.65 µm²`, dual-clock OpenSTA (`WR=10 ns`, `RD=20 ns`) |
+| **CDC** | 3 crossing groups, 0 BAD in the structural check; the checker itself is tested with injected faults (7 / 7) |
+| **ASIC** (pre-layout) | `sky130_fd_sc_hd`: 181 flip-flops, 7,196 µm²; two-clock STA at 3 corners. All setup checks met; removal at `ss` misses by 0.002 ns |
 
 Specification: [docs/SPEC.md](docs/SPEC.md) · CDC review: [docs/CDC_REVIEW.md](docs/CDC_REVIEW.md) · status: [STATUS.md](STATUS.md) · bug log: [notes/bugs.md](notes/bugs.md) · tool versions: [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md) · future work: [notes/improvements.md](notes/improvements.md)
 
@@ -37,10 +38,9 @@ From [results/cdc_exp.log](results/cdc_exp.log) (`tb_cdc_skew`, ~`10,000` words 
 
 ![CDC pointer-skew experiment](docs/cdc_skew_exp.svg)
 
-Three takeaways:
-1. **Ordinary RTL simulation (`skew = 0`) cannot distinguish Gray from broken binary pointers** — both score `30/30`.
-2. **At just `1 ns` skew, binary pointers are already corrupted (`3/30 ok`), yet data check still reports `30/30 ok`** — you must assert/check the pointer itself, not just end-to-end data.
-3. **Gray code is NOT unconditionally safe** — it holds `30/30` while skew `< wr_clk` (`10 ns`), then starts failing at `12 ns` when consecutive transitions overlap.
+1. **Without skew, simulation cannot tell the two apart.** Both pointer types score 30 / 30.
+2. **With 1 ns of skew the binary pointer is already wrong (3 / 30), but the data check still passes.** The pointer itself must be checked.
+3. **Gray code has a limit too.** It holds while the skew is below one `wr_clk` period (10 ns) and starts to fail at 12 ns.
 
 ## Latency & Burst Depth (`wr_clk = 100 MHz`, `rd_clk = 50 MHz`, `DEPTH = 16`)
 
@@ -54,43 +54,34 @@ From [results/cdc_check.log](results/cdc_check.log): `181` flip-flops, `3` cross
 
 `0` BAD means something only if the checker can also say BAD. [scripts/cdc_selftest.sh](scripts/cdc_selftest.sh) injects 6 CDC faults (logic in a crossing, one-flip-flop synchronizers, raw or wrong-domain resets) and all 6 are reported; a 7th case confirms the known blind spot, binary pointers ([log](results/cdc_selftest.log)).
 
-## Dual-Clock CDC STA (`sky130_fd_sc_hd`, Pre-Layout, Ideal Clock)
+## Two-Clock STA (`sky130_fd_sc_hd`, pre-layout)
 
-Mapped netlist: `181` FFs, `7,195.65 µm²` (`tt`, cells only; [results/asic/stat_r0.txt](results/asic/stat_r0.txt)). Constraints: [constraints/async_fifo.sdc](constraints/async_fifo.sdc) (`input_delay = 0.3·T / 0.20 ns`, `output_delay = 0.2·T / 0.00 ns`, uncertainty `0.20 / 0.10 ns`, `load = 0.02 pF`, `set_false_path -from [get_ports arst_n]`).
+How should the crossing be constrained? The same netlist at `ss`, with `wr_clk` = 10 ns and `rd_clk` = 12 ns ([log](results/asic/steps_abc_ss.log)):
 
-### Why `set_max_delay` (Not `set_clock_groups -asynchronous`)
+| Constraint between the clocks | `wr → rd` | `rd → wr` | Meaning |
+| :--- | :---: | :---: | :--- |
+| none | −2.447 ns | −0.348 ns | False violations: the tool assumes a fixed phase between the clocks |
+| `set_clock_groups -asynchronous` | no path | no path | Clean report, but nothing limits the skew between pointer bits |
+| `set_max_delay` of one source period (used here) | +5.753 ns | +9.852 ns | Every crossing bit stays below the limit found in the experiment above |
 
-Measured at `ss` (−40 °C, 1.40 V) with `WR = 10 ns`, `RD = 12 ns`:
+The second and third must not be combined: `set_clock_groups` removes the paths that `set_max_delay` should check.
 
-| Step | Cross-domain SDC rule | `wr_clk → rd_clk` | `rd_clk → wr_clk` | Problem / Result |
-| :---: | :--- | :---: | :---: | :--- |
-| A | None | `−2.447 ns` (VIOLATED) | `−0.348 ns` (VIOLATED) | False failure: STA assumes synchronous phase (`2 ns` edge spacing) |
-| B | `set_clock_groups -asynchronous` | `No paths found` | `No paths found` | Clean report, **zero skew check** on Gray pointers |
-| **C** | `set_max_delay -ignore_clock_latency` (`$wr_period` / `$rd_period`) + `set_false_path -hold` | **`+5.753 ns` (MET)** | **`+9.852 ns` (MET)** | Bounds every crossing bit to `< T_src` (matches `cdc_exp`) |
+Result with `wr_clk` = 10 ns and `rd_clk` = 20 ns:
 
-Do not put B and C together: `set_clock_groups -asynchronous` silently overrides `set_max_delay`. Evidence: [results/asic/steps_abc_ss.log](results/asic/steps_abc_ss.log).
-
-### Final 3-Corner Run (`WR = 10 ns` / 100 MHz, `RD = 20 ns` / 50 MHz)
-
-| Path group | `ss` (−40 °C, 1.40 V) | `tt` (25 °C, 1.80 V) | `ff` (−40 °C, 1.95 V) |
+| Worst slack | `ss` (−40 °C, 1.40 V) | `tt` (25 °C, 1.80 V) | `ff` (−40 °C, 1.95 V) |
 | :--- | :---: | :---: | :---: |
-| `wr_clk` setup | `+2.178 ns` | `+5.608 ns` | `+6.112 ns` |
-| `rd_clk` setup | `+7.245 ns` | `+12.636 ns` | `+13.132 ns` |
-| CDC `wr_clk → rd_clk` (max `10 ns`) | `+5.753 ns` | `+8.824 ns` | `+9.362 ns` |
-| CDC `rd_clk → wr_clk` (max `20 ns`) | `+17.852 ns` | `+19.513 ns` | `+19.698 ns` |
-| `wr_clk` hold / removal | **`−0.002 ns` (VIOLATED)** | `+0.166 ns` | `+0.095 ns` |
-| `rd_clk` hold / removal | `+0.015 ns` | `+0.180 ns` | `+0.105 ns` |
-| `STA_FLOW_OK` | `YES` (2 constant-`1` D pins) | `YES` | `YES` |
-| `TIMING_TARGET_MET` | **`NOT MET`** | `PASS` | `PASS` |
+| `wr_clk` setup | +2.178 ns | +5.608 ns | +6.112 ns |
+| `rd_clk` setup | +7.245 ns | +12.636 ns | +13.132 ns |
+| `wr → rd` (limit 10 ns) | +5.753 ns | +8.824 ns | +9.362 ns |
+| `rd → wr` (limit 20 ns) | +17.852 ns | +19.513 ns | +19.698 ns |
+| `wr_clk` hold / removal | **−0.002 ns** | +0.166 ns | +0.095 ns |
+| `rd_clk` hold / removal | +0.015 ns | +0.180 ns | +0.105 ns |
 
-Evidence: [sta_ss_n40C_1v40.log](results/asic/sta_ss_n40C_1v40.log), [sta_tt_025C_1v80.log](results/asic/sta_tt_025C_1v80.log), [sta_ff_n40C_1v95.log](results/asic/sta_ff_n40C_1v95.log).
+- **The target is not met at `ss`:** reset removal misses by 0.002 ns. The clock uncertainty was not lowered to hide it; a real flow would fix it with the clock tree and a buffer.
+- **The worst crossing path is the FIFO data, not a pointer.** The pointers go straight from flip-flop to flip-flop (slack +7.850 ns); the data passes the read multiplexer.
+- At `ss`, `rd_clk` can go down to 13 ns; 12 ns fails.
 
-Three pre-layout findings:
-- **`ss` removal is `−0.002 ns` (`−1.7 ps`) — NOT MET.** The path is `_1457_/Q → _1502_/RESET_B` (from `reset_sync` FF to `dfrtp_1/RESET_B`, arrival `2.290 ns` vs required `2.291 ns` with `0.100 ns` uncertainty). Uncertainty is kept unchanged.
-- **2 unconstrained endpoints** in `check_setup`: `_1456_/D` and `_1483_/D` — the constant-`1` `D` inputs of the first flip-flop in each `reset_sync`.
-- **Worst `wr_clk → rd_clk` path is memory data, not the pointer.** `_1621_/Q →` read mux (`7` cells) `→ _1458_/D` takes `3.900 ns` at `ss` (slack `+5.753 ns`). Reporting only the 5 `u_sync_w2r` `ff1` D-pins (`_1552_.._1556_ → _1489_.._1493_`) gives a pure FF-to-FF path of **`1.286 ns`** (slack **`+7.850 ns`**, `_1556_/Q → _1493_/D`; [w2r_pointer_only_ss.log](results/asic/w2r_pointer_only_ss.log)), matching `rd_clk → wr_clk` (`_1590_/Q → _1511_/D`, `1.285 ns`, slack `+17.852 ns`). The data word does not need a 2-FF synchronizer because `wr_addr` cannot overwrite that slot until `rptr_sync` crosses back and `rd_en` only reads it after `wptr_sync` has crossed.
-- **`rd_clk` sweep at `ss` (`WR = 10 ns`):** `RD = 13 ns` passes (`+0.245 ns`), `RD = 12 ns` fails (`−0.755 ns`; [rd_sweep_ss.log](results/asic/rd_sweep_ss.log)).
-- Note on assumptions: this SDC uses `input_delay = 0.3·T` (giving `+2.178 ns` `wr_clk` setup at `ss`); tighter external input delay budgets leave correspondingly less margin.
+Paths, remaining `check_setup` messages and logs: [docs/CDC_REVIEW.md](docs/CDC_REVIEW.md). Constraints: [constraints/async_fifo.sdc](constraints/async_fifo.sdc).
 
 ## Verification Approach
 
@@ -111,19 +102,21 @@ Three pre-layout findings:
 
 - `cdc_check.py` verifies structure only (it cannot tell Gray from binary — that requires SVA + `cdc_exp` + manual review).
 - `tb/cdc/ptr_sync.sv` models bit-to-bit skew only, not physical metastability or MTBF.
-- Single global `arst_n` (requires both clocks running); no almost-full/level ports, pre-layout STA only (ideal clock, zero wire parasitics, no P&R / CTS; `ss` removal is `−0.002 ns` pre-layout).
+- Single global `arst_n` (requires both clocks running); no almost-full or level ports.
+- Timing is pre-layout only: ideal clocks, no wire parasitics, no place-and-route, no board run.
 
 ## What I Learned
 
 1. **A passing simulation says little about CDC.** Binary pointers score `30/30` with no skew; even with skew, the data check stays clean long after the pointer is wrong.
 2. **Two clocks with a simple ratio only meet in a few positions.** The first latency test used 40 delays but measured the same two phases every time; shifting the phase of `rd_clk` itself gave the real range.
 3. **A prediction must count every flip-flop.** The first burst estimate left out the flag registers and was 1–2 words too high.
-4. **A checker needs its own test.** Removing the reset synchronizers passed every testbench and the first version of `cdc_check.py`; the self-test now covers this fault.
+4. **A clean timing report can mean that nothing was checked.** `set_clock_groups` made every crossing disappear from the report.
+5. **A checker needs its own test.** Removing the reset synchronizers passed every testbench and the first version of `cdc_check.py`; the self-test now covers this fault.
 
 ## Sources & AI Assistance
 
 - Clifford E. Cummings, *Simulation and Synthesis Techniques for Asynchronous FIFO Design* (SNUG 2002).
-- AI tools (Claude) suggested the RTL structure and prepared the starting skeleton, scripts, `tb/cdc/ptr_sync.sv` and diagrams; the author wrote and implemented the RTL, assertions and testbenches from them. AI also helped with the final review: a few extra tests and the documentation. All results are backed by logs in `results/`.
+- AI tools (Claude) set the direction of the project and prepared the skeleton: the RTL structure, the scripts, the skew model `tb/cdc/ptr_sync.sv` and the diagrams. The author implemented the RTL, the assertions and the testbenches on that skeleton, then the constraints and the STA runs of v1.1 following a written guide. AI also helped with the review (the reset fault in the checker, a few extra tests) and the wording of the documents.
 
 ## Quick Start
 

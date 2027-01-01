@@ -23,6 +23,14 @@ Constraints live in [constraints/async_fifo.sdc](../constraints/async_fifo.sdc) 
 
 Why **not** `set_clock_groups -asynchronous`? Tested in Step B (`WR = 10`, `RD = 12`, `ss`): it reports `No paths found` on both directions and silently overrides `set_max_delay` if both are present — leaving P&R free to route one Gray pointer bit longer than `T_src`. With Step C only, `wr→rd` passes `+5.753 ns` and `rd→wr` passes `+9.852 ns` (vs false violations `−2.447` / `−0.348 ns` in Step A).
 
+Details of the STA run (`ss`; cell names from `results/asic/net_r0.v`):
+
+- Worst `wr_clk → rd_clk` path: `_1621_/Q`, 7 cells of the read multiplexer, `_1458_/D`; 3.900 ns.
+- Pointer bits only: `_1552_ … _1556_` to `_1489_ … _1493_`, 1.286 ns ([log](../results/asic/w2r_pointer_only_ss.log)). Opposite direction: `_1590_ → _1511_`, 1.285 ns.
+- `check_setup` lists 2 unconstrained endpoints, `_1456_/D` and `_1483_/D`: the constant-1 inputs of the first flip-flop of each `reset_sync`.
+- `rd_clk` sweep: 13 ns passes (+0.245 ns), 12 ns fails (−0.755 ns) ([log](../results/asic/rd_sweep_ss.log)).
+- Input delay is 30% and output delay 20% of the period; a tighter external budget leaves less margin.
+
 Note on pre-layout `ss` removal: `reset_sync` → `_1502_/RESET_B` reports **`−0.002 ns` (VIOLATED)** at `ss` (ideal clock, `0.100 ns` uncertainty). Do not lower uncertainty to hide it; CTS/post-layout buffering is out of scope.
 
 ## What this review does not prove
